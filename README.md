@@ -82,21 +82,9 @@ at stride four, using the same centers as the previous nearest-neighbor resize.
 
 ### Optional NCNN backend for x86 AVX2
 
-After installing the normal bot dependencies, run these commands from the
-project root with your virtual environment active.
-
-```bash
-python -m pip install -r requirements_ncnn.txt
-python export_ncnn.py --config config/config.yml
-```
-
-The exporter checks the FP32 output against PyTorch on a rectangular input
-and writes `model.ncnn.param` and `model.ncnn.bin` under `build/ncnn/`.
-These generated files stay local. Run the exporter again after changing the
-reference image or either checkpoint, then restart the bot. Each export
-replaces the same pair of files, even when you supply a different config.
-
-Set the following values in the bot configuration and restart it.
+Install the optional dependencies once with
+`python -m pip install -r requirements_ncnn.txt`. Set the following values
+in the bot configuration and start the bot normally.
 
 ```yaml
 INFERENCE_BACKEND: ncnn
@@ -104,6 +92,15 @@ FORCE_USE_CPU: true
 NUM_PROCESS: 1
 NUM_TORCH_THREADS: 1
 ```
+
+Before connecting to Telegram, the bot builds the NCNN model and validates
+its FP32 output against PyTorch. It stores the verified files in `build/ncnn/`.
+Later starts reuse those files unless the reference, weights or model code
+change, or the cached files are missing or damaged. Keep both PyTorch
+checkpoints available for these checks. Missing checkpoints download automatically.
+
+A failed validation stops startup and leaves the previous export in place.
+To force a rebuild, run `python export_ncnn.py --config config/config.yml`.
 
 NCNN checks AVX2 support at startup and selects CPU kernels at runtime.
 Each queue worker runs one single-threaded extractor. Keep one worker for a

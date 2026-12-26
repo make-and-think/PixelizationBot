@@ -146,16 +146,20 @@ class PixelizationModel:
         if self.device.type == "cuda":
             torch.cuda.empty_cache()
 
-    def load(self):
+    def load(self, *, force_export=False):
         logger.info("Loading %s model...", self.backend)
-        if self.backend == "ncnn":
-            from models.logic.ncnn_backend import NcnnModel
-            self.network = NcnnModel()
-            return
-
         download_model_if_not_exists("NETG_MODEL_NAME", self.netG_path)
         download_model_if_not_exists("ALIASNET_MODEL_NAME", self.aliasnet_path)
 
+        if self.backend == "ncnn":
+            from export_ncnn import load_or_build
+            inputs = (self.netG_path, self.aliasnet_path, self.reference_path)
+            self.network = load_or_build(inputs, self._torch_network, force=force_export)
+        else:
+            self.network = self._torch_network()
+        logger.info("Models loaded successfully")
+
+    def _torch_network(self):
         gpu_ids = [0] if self.device.type == "cuda" else []
         generator = define_G(3, 3, 64, "c2pGen", "instance", gpu_ids=gpu_ids)
         alias = define_G(3, 3, 64, "antialias", "instance", gpu_ids=gpu_ids)
@@ -164,9 +168,7 @@ class PixelizationModel:
 
         with Image.open(self.reference_path) as image:
             reference = self.process(image.convert("L").convert("RGB")).to(self.device)
-        self.network = fixed_model(generator, alias, reference)
-
-        logger.info("Models loaded successfully")
+        return fixed_model(generator, alias, reference)
 
     def pixelize(self, input_img: Image.Image, pixel_size=4, upscale_after=True, copy_hue=False,
                  copy_sat=False) -> Image.Image:
