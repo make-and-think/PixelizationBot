@@ -119,18 +119,9 @@ class C2PGen(nn.Module):
 class PixelBlockEncoder(nn.Module):
     def __init__(self, input_dim, dim, style_dim, norm, activ, pad_type):
         super(PixelBlockEncoder, self).__init__()
-        vgg19 = models.vgg.vgg19()
-        vgg19.classifier._modules['6'] = nn.Linear(4096, 7, bias=True)
-        vgg19.load_state_dict(torch.load('models/pixelart_vgg19.pth', map_location=torch.device("cuda" if torch.cuda.is_available() else "cpu"), weights_only=True))
-        self.vgg = vgg19.features
-        for p in self.vgg.parameters():
-            p.requires_grad = False
-        # vgg19 = models.vgg.vgg19(pretrained=False)
-        # vgg19.load_state_dict(torch.load('./vgg.pth'))
-        # self.vgg = vgg19.features
-        # for p in self.vgg.parameters():
-        #     p.requires_grad = False
-
+        # 160_net_G_A.pth includes the feature weights under PBEnc.vgg.*.
+        self.vgg = models.vgg.make_layers(models.vgg.cfgs["E"])
+        self.vgg.requires_grad_(False)
 
         self.conv1 = ConvBlock(input_dim, dim, 7, 1, 3, norm=norm, activation=activ, pad_type=pad_type)  # 3->64,concat
         dim = dim * 2

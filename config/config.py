@@ -28,7 +28,6 @@ with open(CONFIG_FILE_PATH) as f:
     config.HUGGINGFACE_REPO = "ashleykleynhans/pixelization"
     config.NETG_MODEL_NAME = "160_net_G_A.pth"
     config.ALIASNET_MODEL_NAME = "alias_net.pth"
-    config.VGG19_MODEL_NAME = "pixelart_vgg19.pth"
 
     if not config.get("HUGGINGFACE_REPO"):
         raise ValueError("HUGGINGFACE_REPO is not set in the configuration file.")

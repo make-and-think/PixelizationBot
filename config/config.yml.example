@@ -6,7 +6,6 @@ API_HASH: ''
 # Model config
 NETG_PATH: "models/160_net_G_A.pth"
 ALIASNET_PATH: "models/alias_net.pth"
-VGG19_PATH : "models/pixelart_vgg19.pth"
 REFERENCE_PATH: "images/reference.png"
 
 # Worker config

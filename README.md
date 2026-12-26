@@ -25,16 +25,16 @@ PixelizationBot is a Telegram bot that allows you to pixelate images. It uses ma
 
 3. **Download the models:**
    
-   Our software download models automatically from [HuggingFace 🤗](https://huggingface.co/ashleykleynhans/pixelization/tree/main)
-   
-   But you can this yourself:
-   Download all three models from the table and place them into the `/models` directory inside the extension.
+   The bot downloads two checkpoints (186 MB total) from [Hugging Face](https://huggingface.co/ashleykleynhans/pixelization/tree/main) on first use.
+   The generator already contains the VGG19 feature weights. Existing installations can leave
+   `pixelart_vgg19.pth` and `VGG19_PATH` in place. The bot ignores both.
+
+   For manual installation, place these files in `models/`:
 
    | URL | Filename |
    |-----|----------|
-   | [Model 1 Link](https://drive.google.com/file/d/1VRYKQOsNlE1w1LXje3yTRU5THN2MGdMM/view?usp=sharing) | pixelart_vgg19.pth |
-   | [Model 2 Link](https://drive.google.com/file/d/17f2rKnZOpnO9ATwRXgqLz5u5AZsyDvq_/view?usp=sharing) | alias_net.pth |
-   | [Model 3 Link](https://drive.google.com/file/d/1i_8xL3stbLWNF4kdQJ50ZhnRFhSDh3Az/view?usp=sharing) | 160_net_G_A.pth |
+   | [Alias network](https://drive.google.com/file/d/17f2rKnZOpnO9ATwRXgqLz5u5AZsyDvq_/view?usp=sharing) | alias_net.pth |
+   | [Generator](https://drive.google.com/file/d/1i_8xL3stbLWNF4kdQJ50ZhnRFhSDh3Az/view?usp=sharing) | 160_net_G_A.pth |
 
    Alternative download link for models: 
    - [Pixeldrain](https://pixeldrain.com/u/QfmACJAG)
@@ -56,7 +56,7 @@ Copy `config/config.yml.example` to `config/config.yml` and edit it according to
      - `API_ID` and `API_HASH`: Your Telegram application identifiers.
      - `API_TOKEN`: Your bot's token.
    - **Model config:**
-     - `NETG_PATH`, `ALIASNET_PATH`, `VGG19_PATH`: path where place models
+     - `NETG_PATH` and `ALIASNET_PATH` specify the checkpoint paths.
      - `REFERENCE_PATH`: path where stored coloro scheme image reference
    - **Worker config:**
      - `FORCE_USE_CPU`: Force to use CPU (if you have cuda card in your computer)

@@ -94,7 +94,10 @@ class PixelizationModel:
     def load_model_weights(model, weights_path, device):
         logger.info(f"Loading model weights from: {weights_path}")
         state_dict = torch.load(weights_path, map_location=device, weights_only=True)
-        model.load_state_dict(state_dict, strict=False)
+        missing, _ = model.load_state_dict(state_dict, strict=False)
+        missing_vgg = [key for key in missing if key.startswith("PBEnc.vgg.")]
+        if missing_vgg:
+            raise RuntimeError(f"{weights_path} is missing VGG19 features: {missing_vgg}")
         return model
 
     def color_image(self, img: Image.Image, original_img: Image.Image, copy_hue, copy_sat):
@@ -150,7 +153,6 @@ class PixelizationModel:
 
         download_model_if_not_exists("NETG_MODEL_NAME", self.netG_path)
         download_model_if_not_exists("ALIASNET_MODEL_NAME", self.aliasnet_path)
-        download_model_if_not_exists("VGG19_MODEL_NAME", config.VGG19_PATH)
 
         with torch.no_grad():
             self.G_A_net = define_G(3, 3, 64, "c2pGen", "instance", False, "normal", 0.02,
