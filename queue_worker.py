@@ -10,7 +10,6 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from telethon import events
 
 from PIL import Image  # nah u to lazy to replace by wand
-from torch.fx.experimental.unification.multipledispatch.dispatcher import source
 
 from config.config import config, logger
 from pixelization import PixelizationModel

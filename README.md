@@ -16,12 +16,20 @@ PixelizationBot is a Telegram bot that allows you to pixelate images. It uses ma
 
 2. **Install the required dependencies:**
 
+   Use Python 3.11 or newer. The CPU and CUDA environments share
+   `requirements_common.txt`. The steps below use Python 3.11 on Linux.
+
    ```bash
-   python3 -m venv venv
+   python3.11 -m venv venv
    source venv/bin/activate
-   
-   pip install -r requirements.txt
+   python -m pip install --upgrade pip
+   python -m pip install -r requirements.txt
+   python -m pip check
    ```
+
+   For an NVIDIA GPU with a CUDA 12.6 compatible driver, use
+   `requirements_cuda.txt` in place of `requirements.txt` and set
+   `FORCE_USE_CPU: false`. PyTorch selects its required CUDA runtime libraries.
 
 3. **Download the models:**
    

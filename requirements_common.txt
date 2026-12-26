@@ -1,0 +1,9 @@
+filelock==4.7.0
+fsspec==2026.9.0
+huggingface-hub==2.8.0
+Jinja2==3.1.6
+numpy==2.4.6
+Pillow==13.0.0
+pyasn1==0.6.5
+PyYAML==6.0.5
+Telethon==1.46.0
