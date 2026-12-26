@@ -11,6 +11,7 @@ from huggingface_hub import hf_hub_download
 
 
 from models.logic.networks import define_G
+from models.logic.inference import fixed_model
 from config.config import config
 
 NETG_PATH = config.NETG_PATH
@@ -50,17 +51,19 @@ def download_model_if_not_exists(model_name_key, model_path):
         logger.info(f"Model {model_name} downloaded successfully.")
         
 class PixelizationModel:
-    def __init__(self, netG_path=NETG_PATH, aliasnet_path=ALIASNET_PATH, reference_path=REFERENCE_PATH):
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    def __init__(self, netG_path=NETG_PATH, aliasnet_path=ALIASNET_PATH, reference_path=REFERENCE_PATH,
+                 backend=None):
+        self.backend = backend or config.get("INFERENCE_BACKEND") or "torch"
+        if self.backend not in ("torch", "ncnn"):
+            raise ValueError(f"Unknown inference backend: {self.backend}")
+        self.device = torch.device("cuda" if self.backend == "torch" and torch.cuda.is_available() else "cpu")
 
         logger.info(f"Using device: {self.device}")
 
         self.netG_path = netG_path
         self.aliasnet_path = aliasnet_path
         self.reference_path = reference_path
-        self.G_A_net = None
-        self.alias_net = None
-        self.ref_t = None
+        self.network = None
 
     @staticmethod
     def process(input_img: Image, pixel_size=4) -> torch.Tensor:
@@ -126,7 +129,6 @@ class PixelizationModel:
         img = ((img + 1) / 2 * 255).astype(np.uint8)
         img = np.transpose(img, (1, 2, 0))
         img = Image.fromarray(img)
-        img = img.resize((img.width // 4, img.height // 4), resample=Image.Resampling.NEAREST)
 
         if copy_hue or copy_sat:
             original_img = original_img.resize(img.size, resample=Image.Resampling.NEAREST)
@@ -139,39 +141,30 @@ class PixelizationModel:
 
     def unload(self):
         logger.info("Unload models...")
-        del self.G_A_net
-        del self.alias_net
+        self.network = None
         gc.collect()
-        if torch.cuda.is_available():
+        if self.device.type == "cuda":
             torch.cuda.empty_cache()
 
-        self.G_A_net = None
-        self.alias_net = None
-
     def load(self):
-        logger.info("Loading models...")
+        logger.info("Loading %s model...", self.backend)
+        if self.backend == "ncnn":
+            from models.logic.ncnn_backend import NcnnModel
+            self.network = NcnnModel()
+            return
 
         download_model_if_not_exists("NETG_MODEL_NAME", self.netG_path)
         download_model_if_not_exists("ALIASNET_MODEL_NAME", self.aliasnet_path)
 
-        with torch.no_grad():
-            self.G_A_net = define_G(3, 3, 64, "c2pGen", "instance", False, "normal", 0.02,
-                                    [0] if torch.cuda.is_available() else [])
+        gpu_ids = [0] if self.device.type == "cuda" else []
+        generator = define_G(3, 3, 64, "c2pGen", "instance", gpu_ids=gpu_ids)
+        alias = define_G(3, 3, 64, "antialias", "instance", gpu_ids=gpu_ids)
+        self.load_model_weights(generator, self.netG_path, self.device)
+        self.load_model_weights(alias, self.aliasnet_path, self.device)
 
-            self.alias_net = define_G(3, 3, 64, "antialias", "instance", False, "normal", 0.02,
-                                      [0] if torch.cuda.is_available() else [])
-
-            self.G_A_net = self.load_model_weights(self.G_A_net, self.netG_path, self.device)
-            self.alias_net = self.load_model_weights(self.alias_net, self.aliasnet_path, self.device)
-
-            ref_img = Image.open(self.reference_path).convert('L')
-
-            gray = np.array(ref_img.convert('L'))
-            gray_tmp = np.expand_dims(gray, axis=2)
-            gray_tmp = np.concatenate((gray_tmp, gray_tmp, gray_tmp), axis=-1)
-            greyscale_image = Image.fromarray(gray_tmp)
-
-            self.ref_t = self.process(greyscale_image).to(self.device)
+        with Image.open(self.reference_path) as image:
+            reference = self.process(image.convert("L").convert("RGB")).to(self.device)
+        self.network = fixed_model(generator, alias, reference)
 
         logger.info("Models loaded successfully")
 
@@ -179,12 +172,11 @@ class PixelizationModel:
                  copy_sat=False) -> Image.Image:
         logger.info(f"Pixelizing image with pixel size {pixel_size}")
 
-        with torch.no_grad():
+        with torch.inference_mode():
             original_img = input_img.convert('RGB')
             in_t = self.process(original_img, pixel_size).to(self.device)
-            out_t = self.alias_net(self.G_A_net(in_t, self.ref_t))
+            out_t = self.network(in_t)
 
-        logger.info("Start start to_image")
         return self.to_image(out_t, pixel_size, upscale_after, original_img, copy_hue, copy_sat)
 
 

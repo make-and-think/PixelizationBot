@@ -4,6 +4,7 @@ API_ID:
 API_HASH: ''
 
 # Model config
+INFERENCE_BACKEND: "torch"  # or "ncnn" after running export_ncnn.py
 NETG_PATH: "models/160_net_G_A.pth"
 ALIASNET_PATH: "models/alias_net.pth"
 REFERENCE_PATH: "images/reference.png"

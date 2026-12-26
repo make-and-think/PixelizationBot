@@ -5,7 +5,7 @@ from datetime import datetime
 from functools import partial
 from collections import deque
 
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 from telethon import events
 
@@ -106,7 +106,10 @@ class QueueWorkers:
         self.model_worker = PixelizationModel()
         self.model_worker.load()
 
-        self.process_pool = ProcessPoolExecutor(config.get("NUM_PROCESS"))
+        # NCNN nets are native objects. Share the read-only net and give each
+        # job its own extractor instead of pickling it across processes.
+        executor = ThreadPoolExecutor if self.model_worker.backend == "ncnn" else ProcessPoolExecutor
+        self.process_pool = executor(config.NUM_PROCESS)
         self.work_task_pool = []
 
         for i in range(config.NUM_PROCESS):
@@ -242,8 +245,7 @@ Time to processed you images (with wait time in queue): ~{time_to_process_items:
             # Work loop cond
             if (((time.time() - self.last_time_image_processes)
                  > self.model_keep_alive_seconds)
-                    and (self.model_worker.G_A_net is not None)
-                    and (self.model_worker.alias_net is not None)
+                    and self.model_worker.network is not None
                     and len(self.task_queue.deque) == 0
             ):
                 logger.info("Unloading models due to inactivity.")
@@ -253,9 +255,7 @@ Time to processed you images (with wait time in queue): ~{time_to_process_items:
                 await asyncio.sleep(1)
                 continue
 
-            if ((self.model_worker.G_A_net is None)
-                    and (self.model_worker.alias_net is None)
-            ):
+            if self.model_worker.network is None:
                 logger.info("Load models after inactivity")
                 self.model_worker.load()
 

@@ -74,6 +74,47 @@ Copy `config/config.yml.example` to `config/config.yml` and edit it according to
    python3 main.py --config /home/foxgirl/config/config.yml # take config by custom path
    ```
 
+## Single-thread CPU inference
+
+The default `torch` backend computes the eight style-dependent convolution
+kernels once when the model loads. Both backends sample the final convolution
+at stride four, using the same centers as the previous nearest-neighbor resize.
+
+### Optional NCNN backend for x86 AVX2
+
+After installing the normal bot dependencies, run these commands from the
+project root with your virtual environment active.
+
+```bash
+python -m pip install -r requirements_ncnn.txt
+python export_ncnn.py --config config/config.yml
+```
+
+The exporter checks the FP32 output against PyTorch on a rectangular input
+and writes `model.ncnn.param` and `model.ncnn.bin` under `build/ncnn/`.
+These generated files stay local. Run the exporter again after changing the
+reference image or either checkpoint, then restart the bot. Each export
+replaces the same pair of files, even when you supply a different config.
+
+Set the following values in the bot configuration and restart it.
+
+```yaml
+INFERENCE_BACKEND: ncnn
+FORCE_USE_CPU: true
+NUM_PROCESS: 1
+NUM_TORCH_THREADS: 1
+```
+
+NCNN checks AVX2 support at startup and selects CPU kernels at runtime.
+Each queue worker runs one single-threaded extractor. Keep one worker for a
+single-core budget. PyTorch is still used for image preprocessing. FP32
+rounding can cause small differences in PNG colors. Set `INFERENCE_BACKEND`
+back to `torch` to use the original checkpoints directly.
+
+Run `python -m unittest discover -s tests -v` to check the optimized graph.
+The NCNN comparison uses the default reference and checkpoints and runs
+when the exported model is present.
+
 ## Example systemd Service
 
 ```systemd
